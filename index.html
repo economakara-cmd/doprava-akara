@@ -2127,6 +2127,9 @@ function doConfirm() {
   var _selLK = selLK;
   var _days = getDaysList();
   var _dayTypes = JSON.parse(JSON.stringify(dayTypes));
+  var _isEdit = !!editId;
+  var _editBk = _isEdit ? bkgs.find(function(b){ return b.id===editId; }) : null;
+  var _oldBatchId = _editBk ? (_editBk.orderIds ? _editBk.orderIds[0] : _editBk.batchKey) : null;
   _doConfirmBase();
   if (!_curUser || !_selStop) return;
   // Pošli všetky dni v JEDNOM requeste
@@ -2147,8 +2150,21 @@ function doConfirm() {
       })()  // čas autobusu zo zastávky = L v Objednávky, vždy HH:MM
     };
   });
-  var batchId = "BATCH-" + Date.now();
-  sendToBackend({
+  // Pri úprave existujúcej nahlášky (editId nastavené) VOLAJ updateOrder - zmení pôvodný riadok (stav -> Zmena1),
+  // nevytvára duplicitný nový zápis. Nová nahláška (bez editId) ide ako predtým cez newOrderBatch.
+  var _useUpdate = _isEdit && _oldBatchId;
+  var batchId = _useUpdate ? _oldBatchId : ("BATCH-" + Date.now());
+  var orderItemsFull = orderItems.map(function(it){
+    return Object.assign({}, it, {
+      id: _curUser.id, name: _curUser.name, firma: _curUser.firma || "BIA",
+      linka: _selLK, zastavka: _selStop.s
+    });
+  });
+  sendToBackend(_useUpdate ? {
+    action: "updateOrder",
+    oldBatchId: _oldBatchId,
+    items: orderItemsFull
+  } : {
     action: "newOrderBatch",
     batchId: batchId,
     id: _curUser.id,
