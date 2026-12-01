@@ -2005,7 +2005,6 @@ function renderBkgs(){
       +"<div class='bk-main'>"
       +"<div style='flex:1'><div class='bk-info'>"+b.shift+" - "+b.shiftLb+" - Linka "+b.ln+"</div><div class='bk-stop'>"+b.stop+" - odchod "+b.time+"</div>"+(b.dayTypes?function(){var s=Object.values(b.dayTypes);var dov=s.filter(function(x){return x.dovoz;}).length;var odv=s.filter(function(x){return x.odvoz;}).length;var parts=[];if(dov)parts.push(dov+"× dovoz");if(odv)parts.push(odv+"× odvoz");return"<div class='bk-stop' style='margin-top:2px'>"+parts.join(", ")+"</div>";}():"")+verifiedDetail+"</div>"
       +"<div class='bk-acts'>"
-      +"<button class='edit-btn' onclick='startEdit("+b.id+")'>Zmeniť</button>"
       +"<button class='del-btn' onclick='delBk("+b.id+")'>Zrušiť</button>"
       +"</div></div></div>";
   }).join("");
