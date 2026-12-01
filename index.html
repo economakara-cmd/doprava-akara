@@ -496,6 +496,8 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 <div class="sum-box" style="padding:6px 16px;">
 <div id="cf-days"></div>
 </div>
+<div class="lbl" style="margin-top:14px">Poznámka k objednávke (nepovinné)</div>
+<textarea id="cf-note" placeholder="napr. doplňujúca informácia pre dispečing..." style="width:100%;min-height:60px;padding:10px 12px;border:1.5px solid #c8d4e8;border-radius:10px;font-family:'Roboto',sans-serif;font-size:13px;resize:vertical;box-sizing:border-box;"></textarea>
 <button class="btn-p" id="cf-btn" onclick="doConfirm()">Odoslať nahláška</button>
 <button class="btn-s" onclick="showCard('sc-main')">Späť na úpravu</button>
 </div>
@@ -2126,6 +2128,7 @@ function doConfirm() {
   var _selShift = selShift;
   var _selLK = selLK;
   var _days = getDaysList();
+  var _note = (document.getElementById("cf-note") || {}).value || "";
   var _dayTypes = JSON.parse(JSON.stringify(dayTypes));
   var _isEdit = !!editId;
   var _editBk = _isEdit ? bkgs.find(function(b){ return b.id===editId; }) : null;
@@ -2143,6 +2146,7 @@ function doConfirm() {
       zmena: zmena,
       endTime: dt.endTime || null,
       startTime: dt.startTime || null,
+      poznamka: _note,
       stopTime: (function(){
         var t = calcStopTime(_selStop.t, zmena);
         if(t && t.length === 4) t = '0' + t;
@@ -2157,7 +2161,7 @@ function doConfirm() {
   var orderItemsFull = orderItems.map(function(it){
     return Object.assign({}, it, {
       id: _curUser.id, name: _curUser.name, firma: _curUser.firma || "BIA",
-      linka: _selLK, zastavka: _selStop.s
+      linka: _selLK, zastavka: _selStop.s, poznamka: _note
     });
   });
   sendToBackend(_useUpdate ? {
