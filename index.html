@@ -3032,15 +3032,15 @@ function OB_PICK(el){
 }
 
 function saveHome(){
-
   if(!obStop) return;
-
-  DB[curUser.id].home=obStop;
-
+  var rec = DB[curUser.id] || BAP_DB[curUser.id];
+  if(rec) rec.home=obStop;
   curUser.home=obStop;
-
+  // Zapis domovskej zastavky do Sheetu (BIA/BAP zamestnanci, stlpce F/G), aby sa pri dalsom prihlaseni
+  // uz nemusela vyberat znova; appka pokracuje okamzite bez cakania na odpoved backendu.
+  fetch(BACKEND_URL,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"setEmployeeHome", id:curUser.id, linka:obStop.lk, zastavka:obStop.sname})}).catch(function(){});
   enterMain();
-
 }
 
 // ── MAIN ──
