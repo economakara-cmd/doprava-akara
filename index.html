@@ -3091,7 +3091,11 @@ function loadMyOrders(){
 
         var exists = bkgs.some(function(b){
 
-          return b.days && b.days.some(function(d){ return d.orderId === o.orderId; });
+          if (b.days && b.days.some(function(d){ return d.orderId === o.orderId; })) return true;
+
+          if (b.batchKey && o.orderId && String(o.orderId).indexOf(b.batchKey) === 0) return true;
+
+          return false;
 
         });
 
@@ -4448,6 +4452,13 @@ function doConfirm() {
   var _useUpdate = _isEdit && _oldBatchId;
 
   var batchId = _useUpdate ? _oldBatchId : ("BATCH-" + Date.now());
+
+  // Oprava duplicit v "Moje nahlasky": oznac prave vytvoreny/upraveny lokalny zaznam
+  // batchId-om, aby ho loadMyOrders() vedel rozpoznat a nepridal druhu kopiu zo servera.
+  (function(){
+    var _bkRef = _isEdit ? bkgs.find(function(b){ return b.id === (_editBk ? _editBk.id : editId); }) : bkgs[0];
+    if (_bkRef) { _bkRef.batchKey = batchId; }
+  })();
 
   var orderItemsFull = orderItems.map(function(it){
 
