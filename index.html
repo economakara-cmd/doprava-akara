@@ -448,6 +448,7 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 <div id="group-count" style="color:#8a94a8;font-size:13px;margin:8px 0;">0 vybraných</div>
 <button class="btn-p" id="group-continue-btn" disabled onclick="groupContinue()" data-i18n="btn_continue">Pokračovať</button>
 <button class="btn-p" style="background:#eef1f6;color:#1a3f72;margin-top:8px;" onclick="openDashboard()" data-i18n="btn_dashboard">📊 Dashboard</button>
+<button class="btn-s" style="margin-top:8px;" onclick="doLogout()" data-i18n="btn_back">← Späť</button>
 </div>
 </div>
 
@@ -533,6 +534,7 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 <div class="card-body">
 
 <div class="emp-card"><div class="avatar" id="m-av">?</div><div style="flex:1"><div class="emp-name" id="m-nm">?</div><div class="emp-id" id="m-id">?</div></div></div>
+<div id="grp-back-main" style="display:none;margin:0 0 10px;"><button class="btn-s" onclick="backToGroup()" data-i18n="btn_back_group">← Späť na výber zamestnancov</button></div>
 
 <div class="nav-tabs"><div class="nav-tab active" id="tab-new" onclick="switchTab(0)">Nová nahláška</div><div class="nav-tab" id="tab-my" onclick="switchTab(1)">Moje nahlásky</div></div>
 
@@ -1137,6 +1139,7 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 <button class="btn-p" onclick="goNew()" data-i18n="btn_add_more">Pridať ďalšiu nahláška</button>
 
 <button class="btn-s" onclick="goMy()" data-i18n="btn_my_orders">Zobraziť moje nahlásky</button>
+<button class="btn-s" id="grp-back-done" style="display:none;" onclick="backToGroup()" data-i18n="btn_back_group">← Späť na výber zamestnancov</button>
 
 </div>
 
@@ -2922,6 +2925,18 @@ function groupContinue(){
   curUser={id:selGroup[0].id, name:selGroup[0].name, ini:"", home:null, firma:selGroup[0].firma, isGroup:true};
   enterMain();
 }
+function backToGroup(){
+  // Zapisovateľ: návrat na výber zamestnancov (výber sa zachová)
+  editId=null;
+  var l=document.getElementById("pane-new"); 
+  showCard("sc-group");
+  if(typeof renderGroupList==="function") renderGroupList("");
+  if(typeof updateGroupCount==="function") updateGroupCount();
+}
+function _syncGroupBack(){
+  var isG=!!(curUser && curUser.isGroup);
+  ["grp-back-main","grp-back-done"].forEach(function(id){ var el=document.getElementById(id); if(el) el.style.display=isG?"block":"none"; });
+}
 function openDashboard(){
   showCard("sc-dash");
   var f=document.getElementById("dash-frame");
@@ -3148,6 +3163,8 @@ function enterMain(){
   document.getElementById("main-sub").textContent=curUser.name;
 
   showCard("sc-main");
+
+  _syncGroupBack();
 
   switchTab(0);
 
@@ -3551,36 +3568,45 @@ function onCustomShift(){
 
 // ── SHIFT FALLBACK ──
 
+// 18:00-06:00: staré záznamy v LINES mali nesprávne časy (posun o 6 h) - zmeny sa dopočítajú z 22:00-06:00 (-4 h)
+Object.keys(LINES).forEach(function(k){ if(LINES[k] && LINES[k].sh) delete LINES[k].sh["18:00-06:00"]; });
 var SHIFT_FB={"06:00-18:00":"06:00-14:00","14:00-02:00":"14:00-22:00","22:00-10:00":"22:00-06:00","08:00-16:00":"06:00-18:00","10:00-22:00":"14:00-22:00"};
 
-function calcStopTime(stopTime, selShift){
-
-  // Pre custom zmenu vypočítaj skutočný čas odchodu zo zastávky
-
+function calcStopTime(stopTime, selShift, stopName, lk){
+  // Čas nástupu na zastávke pre danú zmenu.
+  // 1) ak má linka PRESNÝ záznam pre zmenu, použije sa jeho čas bez ďalšieho posunu,
+  // 2) inak sa vezme základná zmena (fallback) a čas sa posunie o rozdiel začiatkov zmien.
   if(!stopTime || !selShift) return stopTime;
-
-  var stdShift = getShiftFallback(selShift);
-
-  var stdStart = stdShift ? stdShift.match(/^(\d{2}:\d{2})-/) : null;
-
-  stdStart = stdStart ? stdStart[1] : null;
-
-  var customStart = selShift.match(/^(\d{2}:\d{2})-/);
-
-  customStart = customStart ? customStart[1] : null;
-
-  if(!customStart || !stdStart || customStart === stdStart) return stopTime;
-
   var toMin=function(s){var p=s.split(':');return parseInt(p[0])*60+parseInt(p[1]);};
-
-  var offset = toMin(customStart) - toMin(stdStart);
-
-  var base = ((toMin(stopTime) + offset) % 1440 + 1440) % 1440;
-
-  var h=Math.floor(base/60), m=base%60;
-
-  return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;
-
+  var fmt=function(b){b=((b%1440)+1440)%1440;var h=Math.floor(b/60),m=b%60;return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;};
+  var startOf=function(sh){var m=sh?String(sh).match(/^(\d{2}:\d{2})-/):null;return m?m[1]:null;};
+  lk = lk || (typeof selLK!=="undefined"?selLK:"");
+  var name = stopName || ((typeof selStop!=="undefined" && selStop) ? selStop.s : "");
+  var line = lk ? LINES[lk] : null;
+  if(line && name){
+    var ex = line.sh[selShift];
+    if(ex){
+      var f = ex.find(function(x){return x.s===name;});
+      if(f) return f.t;
+    }
+    var fb = getShiftFallback(selShift);
+    var cands = [fb, fb ? getShiftFallback(fb) : null];
+    for(var i=0;i<cands.length;i++){
+      var c = cands[i];
+      if(c && line.sh[c]){
+        var f2 = line.sh[c].find(function(x){return x.s===name;});
+        if(f2){
+          var cs=startOf(selShift), bs=startOf(c);
+          if(cs && bs) return fmt(toMin(f2.t)+toMin(cs)-toMin(bs));
+        }
+      }
+    }
+  }
+  var stdShift = getShiftFallback(selShift);
+  var stdStart = startOf(stdShift);
+  var customStart = startOf(selShift);
+  if(!customStart || !stdStart || customStart === stdStart) return stopTime;
+  return fmt(toMin(stopTime)+toMin(customStart)-toMin(stdStart));
 }
 
 function getShiftFallback(shift){
@@ -3721,7 +3747,7 @@ function renderStops(){
 
       html+="<div class=sname>"+hs.s+"<span class=hbadge>domovská</span></div>";
 
-      html+="<div class=stime>"+calcStopTime(hs.t,selShift)+"</div></div>";
+      html+="<div class=stime>"+calcStopTime(hs.t,selShift,hs.s)+"</div></div>";
 
       html+="<div style=margin-top:8px><span class=clink onclick=showAllStops()>Nastupujem z inej zastávky</span></div>";
 
@@ -3769,7 +3795,7 @@ function mkStopList(stops,home){
 
     r+="<div class=sname>"+s.s+(isHome?"<span class=hbadge>domovská</span>":"")+"</div>";
 
-    r+="<div class=stime>"+calcStopTime(s.t,selShift)+"</div></div>";
+    r+="<div class=stime>"+calcStopTime(s.t,selShift,s.s)+"</div></div>";
 
     return r;
 
@@ -3943,7 +3969,7 @@ function goConfirm(){
 
   document.getElementById("cf-stop").textContent=selStop.s;
 
-  document.getElementById("cf-time").textContent=calcStopTime(selStop.t, selShift);
+  document.getElementById("cf-time").textContent=calcStopTime(selStop.t, selShift, selStop.s, selLK);
 
   document.getElementById("cf-sub").textContent=isEdit?"Uloženie zmeny":"Skontrolujte údaje";
 
@@ -3997,7 +4023,7 @@ function _doConfirmBase(){
 
   document.getElementById("d-stop").textContent=selStop.s;
 
-  document.getElementById("d-time").textContent=calcStopTime(selStop.t, selShift);
+  document.getElementById("d-time").textContent=calcStopTime(selStop.t, selShift, selStop.s, selLK);
 
   editId=null;
 
@@ -4497,6 +4523,8 @@ function doConfirm() {
 
   _doConfirmBase();
 
+  _syncGroupBack();
+
   if (!_curUser || !_selStop) return;
 
   // Pošli všetky dni v JEDNOM requeste
@@ -4525,7 +4553,7 @@ function doConfirm() {
 
       stopTime: (function(){
 
-        var t = calcStopTime(_selStop.t, zmena);
+        var t = calcStopTime(_selStop.t, zmena, _selStop.s, _selLK);
 
         if(t && t.length === 4) t = '0' + t;
 
@@ -5007,7 +5035,7 @@ var I18N = {
     lbl_days_type: "Dni jazdy a typ dopravy", lbl_note: "Poznámka k objednávke (nepovinné)",
     lbl_other_date_range: "Iný dátum (rozsah od-do)", lbl_from: "Od", lbl_to: "Do",
     btn_continue: "Pokračovať", btn_login: "Prihlásiť sa", btn_save_continue: "Uložiť a pokračovať",
-    btn_cancel_edit: "Zrušiť úpravu", btn_submit: "Odoslať nahláška", btn_back_edit: "Späť na úpravu",
+    btn_cancel_edit: "Zrušiť úpravu", btn_submit: "Odoslať nahláška", btn_back_edit: "Späť na úpravu", btn_back_group: "← Späť na výber zamestnancov",
     btn_add_more: "Pridať ďalšiu nahláška", btn_my_orders: "Zobraziť moje nahlásky",
     btn_dashboard: "📊 Dashboard", btn_back: "← Späť",
     ph_email: "meno@firma.sk", ph_phone: "09XX XXX XXX",
@@ -5029,7 +5057,7 @@ var I18N = {
     lbl_days_type: "Ride days and transport type", lbl_note: "Note for the order (optional)",
     lbl_other_date_range: "Other date (from-to range)", lbl_from: "From", lbl_to: "To",
     btn_continue: "Continue", btn_login: "Log in", btn_save_continue: "Save and continue",
-    btn_cancel_edit: "Cancel edit", btn_submit: "Send request", btn_back_edit: "Back to edit",
+    btn_cancel_edit: "Cancel edit", btn_submit: "Send request", btn_back_edit: "Back to edit", btn_back_group: "← Back to employee selection",
     btn_add_more: "Add another request", btn_my_orders: "View my requests",
     btn_dashboard: "📊 Dashboard", btn_back: "← Back",
     ph_email: "name@company.sk", ph_phone: "09XX XXX XXX",
