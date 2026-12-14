@@ -312,6 +312,14 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 
 .start-time-inp{border:1.5px solid #c0d4f0;border-radius:6px;padding:3px 6px;font-size:12px;color:#1a3f72;background:#f0f6ff;width:80px;}
 
+
+.bk-trip{margin-top:6px;padding:7px 9px;border-radius:9px;background:#f3f7fd;font-size:12px;color:#1a3f72;line-height:1.35}
+.bk-trip .trip-head{font-weight:700;font-size:13px}
+.bk-trip .trip-sub{margin-top:2px;color:#4b5b78}
+.bk-trip .trip-na,.bk-trip .trip-plan{color:#5b6b88}
+.bk-trip .trip-done{color:#2e7d32;font-weight:600}
+.trip-badge{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700}
+.trip-ok{background:#e0f4e3;color:#1b6b2a}.trip-warn{background:#fff3cd;color:#8a5a00}.trip-bad{background:#fde0e0;color:#b3261e}
 </style>
 
 </head>
@@ -4263,7 +4271,7 @@ function renderBkgs(){
 
       +"<div class='bk-main'>"
 
-      +"<div style='flex:1'><div class='bk-info'>"+b.shift+" - "+b.shiftLb+" - Linka "+b.ln+"</div><div class='bk-stop'>"+b.stop+" - odchod "+b.time+"</div>"+(b.dayTypes?function(){var s=Object.values(b.dayTypes);var dov=s.filter(function(x){return x.dovoz;}).length;var odv=s.filter(function(x){return x.odvoz;}).length;var parts=[];if(dov)parts.push(dov+"× dovoz");if(odv)parts.push(odv+"× odvoz");return"<div class='bk-stop' style='margin-top:2px'>"+parts.join(", ")+"</div>";}():"")+verifiedDetail+"</div>"
+      +"<div style='flex:1'><div class='bk-info'>"+b.shift+" - "+b.shiftLb+" - Linka "+b.ln+"</div><div class='bk-stop'>"+b.stop+" - odchod "+b.time+"</div>"+(b.dayTypes?function(){var s=Object.values(b.dayTypes);var dov=s.filter(function(x){return x.dovoz;}).length;var odv=s.filter(function(x){return x.odvoz;}).length;var parts=[];if(dov)parts.push(dov+"× dovoz");if(odv)parts.push(odv+"× odvoz");return"<div class='bk-stop' style='margin-top:2px'>"+parts.join(", ")+"</div>";}():"")+verifiedDetail+tripPlaceholder(b)+"</div>"
 
       +"<div class='bk-acts'>"
 
@@ -4272,6 +4280,8 @@ function renderBkgs(){
       +"</div></div></div>";
 
   }).join("");
+
+  setTimeout(tripRefresh,50);
 
 }
 
@@ -4354,6 +4364,86 @@ function clearDayShift(dstr) {
 }
 
 
+
+
+// ── STAV SPOJA (dovoz): ukazovateľ plnenia, ETA, zostávajúci čas, meškanie ──
+var TRIP_CACHE={}, TRIP_TIMER=null;
+function _tn(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function _tm(t){var p=String(t||"").split(":");return p.length<2?null:parseInt(p[0],10)*60+parseInt(p[1],10);}
+function _todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function _tomorrowStr(){var d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function bkDovozDates(b){
+  var out=[],seen={};
+  var add=function(d){if(d&&!seen[d]){seen[d]=1;out.push(d);}};
+  if(b.dayTypes){Object.keys(b.dayTypes).forEach(function(k){if(b.dayTypes[k]&&b.dayTypes[k].dovoz)add(k);});}
+  if(b.days){b.days.forEach(function(d){if(d&&d.datum&&/dovoz/.test(String(d.typ||"")))add(d.datum);});}
+  return out.filter(function(d){return d===_todayStr()||d===_tomorrowStr();});
+}
+function tripPlaceholder(b){
+  var ds=bkDovozDates(b); if(!ds.length) return "";
+  return ds.map(function(d){return "<div class='bk-trip' data-bk='"+b.id+"' data-d='"+d+"'></div>";}).join("");
+}
+function tripFetch(d,cb){
+  var c=TRIP_CACHE[d];
+  if(c&&Date.now()-c.t<25000){cb(c.data);return;}
+  fetch(BACKEND_URL+"?action=tripStatus&datum="+encodeURIComponent(d))
+    .then(function(r){return r.json();})
+    .then(function(j){TRIP_CACHE[d]={t:Date.now(),data:j};cb(j);})
+    .catch(function(){cb(null);});
+}
+function tripFind(data,b,d){
+  if(!data||!data.events) return null;
+  var line="L"+b.ln, key=_tn(b.stop), want=null;
+  if(b.dayTypes&&b.dayTypes[d]&&b.dayTypes[d].startTime) want=_tm(b.dayTypes[d].startTime);
+  if(want===null) want=_tm(b.time);
+  var best=null,bd=1e9;
+  data.events.forEach(function(e){
+    if(e.line!==line) return;
+    e.stops.forEach(function(s){
+      if(s.key===key||(key.length>6&&(s.key.indexOf(key)>=0||key.indexOf(s.key)>=0))){
+        var diff=want===null?0:Math.abs(_tm(s.plan)-want);
+        if(diff<bd){bd=diff;best={e:e,s:s};}
+      }
+    });
+  });
+  return (best&&bd<=30)?best:null;
+}
+function tripHtml(best,d,data){
+  if(!best) return "<span class='trip-na'>Stav spoja zatiaľ nie je dostupný</span>";
+  var s=best.s,e=best.e,now=new Date(),nm=now.getHours()*60+now.getMinutes(),isToday=(d===_todayStr());
+  var pm=_tm(s.plan);
+  if(!isToday) return "<span class='trip-plan'>🕒 Naplánované: nástup "+s.plan+" (zajtra)</span>";
+  if(s.state==="done") return "<span class='trip-done'>✅ Vozidlo už prešlo vašou zastávkou ("+s.plan+")</span>";
+  if(s.state==="enroute"||s.state==="notstarted"){
+    var em=_tm(s.eta),rem=Math.max(0,em-nm),dl=s.delay,cls,badge;
+    if(dl<=2){cls="trip-ok";badge="Načas";}else if(dl<=10){cls="trip-warn";badge="Mešká cca "+dl+" min";}else{cls="trip-bad";badge="Mešká cca "+dl+" min";}
+    var head;
+    if(s.state==="notstarted") head="🕒 Vozidlo ešte nevyšlo";
+    else if(rem<=1) head="🚌 Vozidlo je pri vašej zastávke";
+    else head="🚌 Vozidlo je na ceste";
+    var line2=(s.state==="notstarted"?"Predpokladaný príchod ":"Príchod ")+"o cca "+s.eta+(rem>1?" (o "+rem+" min)":"")+" • CP "+s.plan;
+    return "<div class='trip-head'>"+head+" <span class='trip-badge "+cls+"'>"+badge+"</span></div><div class='trip-sub'>"+line2+"</div>";
+  }
+  var left=pm-nm;
+  var txt=left>0?"zostáva "+(left>=60?Math.floor(left/60)+" h "+(left%60)+" min":left+" min"):"";
+  return "<span class='trip-plan'>🕒 Naplánované: nástup "+s.plan+(txt?" ("+txt+")":"")+"</span>";
+}
+function tripRefresh(){
+  var els=document.querySelectorAll(".bk-trip"); if(!els.length) return;
+  var byD={};
+  els.forEach(function(el){var d=el.getAttribute("data-d");(byD[d]=byD[d]||[]).push(el);});
+  Object.keys(byD).forEach(function(d){
+    tripFetch(d,function(data){
+      byD[d].forEach(function(el){
+        var id=el.getAttribute("data-bk");
+        var b=bkgs.find(function(x){return String(x.id)===String(id);});
+        if(!b) return;
+        el.innerHTML=data?tripHtml(tripFind(data,b,d),d,data):"<span class='trip-na'>Stav spoja zatiaľ nie je dostupný</span>";
+      });
+    });
+  });
+}
+if(!TRIP_TIMER){TRIP_TIMER=setInterval(function(){if(document.hidden)return;tripRefresh();},30000);}
 
 function goNew(){ showCard("sc-main"); switchTab(0); }
 
