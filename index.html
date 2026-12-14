@@ -3226,7 +3226,7 @@ function loadMyOrders(){
 
           if(existing){
 
-            existing.days.push({datum:o.datum, typ:o.typ, zmena:o.zmena, orderId:o.orderId, stav:o.stav});
+            existing.days.push({datum:o.datum, typ:o.typ, zmena:o.zmena, orderId:o.orderId, stav:o.stav, startTime:o.startTime});
 
           } else {
 
@@ -4395,7 +4395,9 @@ function tripFind(data,b,d){
   if(!data||!data.events) return null;
   var line="L"+b.ln, key=_tn(b.stop), want=null;
   if(b.dayTypes&&b.dayTypes[d]&&b.dayTypes[d].startTime) want=_tm(b.dayTypes[d].startTime);
+  if(want===null&&b.days){b.days.forEach(function(x){if(x.datum===d&&/dovoz/.test(String(x.typ||""))&&_tm(x.startTime)!==null)want=_tm(x.startTime);});}
   if(want===null) want=_tm(b.time);
+  if(want===null){var n0=new Date();want=n0.getHours()*60+n0.getMinutes();}
   var best=null,bd=1e9;
   data.events.forEach(function(e){
     if(e.line!==line) return;
