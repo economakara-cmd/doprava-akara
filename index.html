@@ -5372,9 +5372,17 @@ function _authPhone(id,v){
     _demoPost({action:"verifyContact",id:id,email:curEmail,phone:pv}).then(function(r){
       if(r&&r.ok&&r.phoneMatch){
         _authClose(); _doLoginBase_orig();
-      } else { _authClose(); _authFail(id,r&&r.ok?r:v,"Údaje sa nezhodujú s evidenciou."); }
+      } else if(r&&r.ok&&r.phoneOther){ _authWrongId(id); }
+      else { _authClose(); _authFail(id,r&&r.ok?r:v,"Údaje sa nezhodujú s evidenciou."); }
     }).catch(function(){ document.getElementById("av-ok").disabled=false; err.textContent="Overenie zlyhalo, skúste znova.";err.style.display="block"; });
   };
+}
+function _authWrongId(id){
+  _vModal("<div style='font-weight:700;color:#b3261e;font-size:16px'>Zadané ID nezodpovedá údajom</div>"
+    +"<div style='font-size:13px;color:#5b6b88;margin-top:6px'>Zadaný e-mail alebo telefón je v evidencii pri inom ID zamestnanca. Prihláste sa svojím ID. Pri problémoch volajte dispečing: 0904 930 930.</div>"
+    +"<button id='aw-ok' style='"+_VB1+"'>Odhlásiť</button>");
+  document.getElementById("aw-ok").onclick=_authLogout;
+  setTimeout(function(){ if(document.getElementById("aw-ok")) _authLogout(); },15000);
 }
 function _stdVerifyLogin(){
   var emp=DB[idVal]||BAP_DB[idVal];
@@ -5384,6 +5392,7 @@ function _stdVerifyLogin(){
     if(btn) btn.disabled=false;
     if(!v||!v.ok||v.found===false){ _doLoginBase_orig(); return; }   // výpadok backendu / ID nie je v Sheete: pôvodné správanie
     if(v.emailMatch){ _doLoginBase_orig(); return; }                 // ID + e-mail = 2 zhody
+    if(v.emailOther){ _authWrongId(id); return; }                    // e-mail patrí inému ID -> vyžaduje sa presné ID zamestnanca
     if(v.hasPhone){ _authPhone(id,v); return; }                      // overenie telefónom (ID + telefón)
     _authFail(id,v);                                                 // nie je čím overiť -> odhlásiť a vyzvať na doplnenie
   }).catch(function(){ if(btn) btn.disabled=false; _doLoginBase_orig(); });
