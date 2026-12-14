@@ -4400,7 +4400,7 @@ function tripFind(data,b,d){
   if(want===null){var n0=new Date();want=n0.getHours()*60+n0.getMinutes();}
   var best=null,bd=1e9;
   data.events.forEach(function(e){
-    if(e.line!==line) return;
+    if(e.line&&e.line!==line) return;
     e.stops.forEach(function(s){
       if(s.key===key||(key.length>6&&(s.key.indexOf(key)>=0||key.indexOf(s.key)>=0))){
         var diff=want===null?0:Math.abs(_tm(s.plan)-want);
