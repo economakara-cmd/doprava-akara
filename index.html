@@ -365,8 +365,8 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 <input type="email" id="email-inp" placeholder="meno@firma.sk" data-i18n-ph="ph_email" style="width:100%;box-sizing:border-box;border:1.5px solid #dde3ef;border-radius:8px;padding:11px 12px;font-size:15px;color:#1a3f72;background:#fff;" oninput="onEmailInput()">
 </div>
 <button class="btn-p" id="email-btn" disabled onclick="doEmailContinue()" data-i18n="btn_continue">Pokračovať</button>
-<button type="button" id="demo-btn" onclick="startDemo()" style="display:none;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px solid #1a3f72;background:#fff;color:#1a3f72;font-size:14px;font-weight:700;cursor:pointer">▶ DEMO</button>
-<div id="demo-note" style="display:none;margin-top:6px;font-size:11px;color:#6b7a99;text-align:center">Vyskúšajte appku bez e-mailu. Nahlášky sa neodosielajú.</div>
+<button type="button" id="demo-btn" onclick="startDemo()" style="display:block;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px solid #1a3f72;background:#fff;color:#1a3f72;font-size:14px;font-weight:700;cursor:pointer">▶ DEMO</button>
+<div id="demo-note" style="display:block;margin-top:6px;font-size:11px;color:#6b7a99;text-align:center">Vyskúšajte appku bez e-mailu. Nahlášky sa neodosielajú.</div>
 <div class="err" id="email-err" style="display:none" data-i18n="err_email">Zadajte platný email.</div>
 </div>
 </div>
@@ -5279,8 +5279,8 @@ function _demoAskContact(){
     w.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px";
     var f="width:100%;box-sizing:border-box;border:1.5px solid #dde3ef;border-radius:8px;padding:10px 12px;font-size:15px;color:#1a3f72;margin-top:8px";
     w.innerHTML="<div style='background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px'>"
-      +"<div style='font-weight:700;color:#1a3f72;font-size:16px'>Doplňte kontaktné údaje</div>"
-      +"<div style='font-size:12px;color:#5b6b88;margin-top:4px'>V evidencii chýba "+(!c.hasPhone&&!c.hasEmail?"telefón aj e-mail":(!c.hasPhone?"telefón":"e-mail"))+". Doplnený údaj sa uloží, existujúce údaje sa nikdy neprepíšu.</div>"
+      +"<div style='font-weight:700;color:#1a3f72;font-size:16px'>Doplňte kontaktné údaje ID "+id+"</div>"
+      +"<div style='font-size:13px;color:#5b6b88;margin-top:4px'>V evidencii chýba "+(!c.hasPhone&&!c.hasEmail?"telefón aj e-mail":(!c.hasPhone?"telefón":"e-mail"))+".</div>"
       +(!c.hasPhone?"<input id='dc-phone' type='tel' placeholder='Telefón (09XX XXX XXX)' style='"+f+"'>":"")
       +(!c.hasEmail?"<input id='dc-email' type='email' placeholder='E-mail (meno@firma.sk)' style='"+f+"'>":"")
       +"<div id='dc-err' style='display:none;color:#b3261e;font-size:12px;margin-top:6px'></div>"
@@ -5309,14 +5309,8 @@ doLogout=function(){
   if(DEMO&&curUser&&curUser.realId&&DEMO_TEST.indexOf(curUser.realId)<0&&!curUser.contactAsked){ _demoAskContact(); return; }
   if(DEMO){ DEMO=false; bkgs=[]; _demoBanner(false); }
   _doLogout_orig();
-  if(/[?&]demo=1/.test(location.search)){ var b=document.getElementById("demo-btn"); if(b) b.style.display="block"; }
 };
-(function(){
-  if(/[?&]demo=1/.test(location.search)){
-    var b=document.getElementById("demo-btn"),n=document.getElementById("demo-note");
-    if(b) b.style.display="block"; if(n) n.style.display="block";
-  }
-})();
+
 </script>
 
 </body>
