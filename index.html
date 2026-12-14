@@ -5223,7 +5223,7 @@ function startDemo(){
 }
 var _doLoginBase_orig=_doLoginBase;
 _doLoginBase=function(){
-  if(!DEMO) return _doLoginBase_orig();
+  if(!DEMO) return _stdVerifyLogin();
   var key=String(parseInt(idVal,10));
   var emp=DB[idVal]||BAP_DB[idVal]||DB[key]||BAP_DB[key];
   if(!emp){document.getElementById("login-err").style.display="block";return;}
@@ -5241,7 +5241,13 @@ _doLoginBase=function(){
 };
 var _doLogin_orig=doLogin;
 doLogin=function(){
-  if(!DEMO) return _doLogin_orig();
+  if(!DEMO){
+    var e0=DB[idVal]||BAP_DB[idVal];
+    if(!e0){ for(var k in DB){ if(parseInt(k,10)===parseInt(idVal,10)){ idVal=k; e0=DB[k]; break; } } }
+    if(!e0){ for(var k2 in BAP_DB){ if(parseInt(k2,10)===parseInt(idVal,10)){ idVal=k2; e0=BAP_DB[k2]; break; } } }
+    if(!e0){ document.getElementById("login-err").style.display="block"; return; }
+    return _doLoginBase();
+  }
   _doLoginBase();
 };
 var _enterMain_orig=enterMain;
@@ -5311,6 +5317,84 @@ doLogout=function(){
   _doLogout_orig();
 };
 
+
+// ── Štandardné prihlásenie: overenie ID + (e-mail | telefón) proti Sheetu (aspoň 2 z 3) ──
+function _vModal(inner){
+  var m=document.getElementById("auth-modal"); if(m) m.remove();
+  var w=document.createElement("div"); w.id="auth-modal";
+  w.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px";
+  w.innerHTML="<div style='background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px'>"+inner+"</div>";
+  document.body.appendChild(w); return w;
+}
+var _VF="width:100%;box-sizing:border-box;border:1.5px solid #dde3ef;border-radius:8px;padding:10px 12px;font-size:15px;color:#1a3f72;margin-top:8px";
+var _VB1="width:100%;margin-top:12px;padding:11px;border-radius:10px;border:0;background:#1a3f72;color:#fff;font-weight:700;font-size:14px;cursor:pointer";
+var _VB2="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1.5px solid #dde3ef;background:#fff;color:#5b6b88;font-size:13px;cursor:pointer";
+function _authClose(){ var m=document.getElementById("auth-modal"); if(m) m.remove(); }
+function _authLogout(){ _authClose(); doLogout(); }
+function _authFail(id,v,msg){
+  // automatické odhlásenie + výzva na doplnenie e-mailu a telefónu k reálnemu ID
+  var needE=!v.hasEmail, needP=!v.hasPhone;
+  var what=needE&&needP?"e-mail aj telefón":(needE?"e-mail":(needP?"telefón":""));
+  var html="<div style='font-weight:700;color:#1a3f72;font-size:16px'>Doplňte kontaktné údaje ID "+id+"</div>";
+  if(what){
+    html+="<div style='font-size:13px;color:#5b6b88;margin-top:4px'>"+(msg||"Prihlásenie sa nepodarilo overiť.")+" V evidencii chýba "+what+".</div>";
+    if(needE) html+="<input id='af-email' type='email' placeholder='E-mail (meno@firma.sk)' value='"+(curEmail||"").replace(/'/g,"")+"' style='"+_VF+"'>";
+    if(needP) html+="<input id='af-phone' type='tel' placeholder='Telefón (09XX XXX XXX)' style='"+_VF+"'>";
+    html+="<div id='af-err' style='display:none;color:#b3261e;font-size:12px;margin-top:6px'></div><button id='af-save' style='"+_VB1+"'>Uložiť</button><button id='af-skip' style='"+_VB2+"'>Neskôr</button>";
+  } else {
+    html+="<div style='font-size:13px;color:#5b6b88;margin-top:6px'>Zadané údaje sa nezhodujú s evidenciou. Kontaktujte dispečing: 0904 930 930.</div><button id='af-skip' style='"+_VB1+"'>Odhlásiť</button>";
+  }
+  var w=_vModal(html);
+  document.getElementById("af-skip").onclick=_authLogout;
+  var sv=document.getElementById("af-save"); if(!sv) return;
+  sv.onclick=function(){
+    var pe=document.getElementById("af-email"), pp=document.getElementById("af-phone"), err=document.getElementById("af-err");
+    var ev=pe?pe.value.trim():"", pv=pp?pp.value.replace(/[\s\-\/]/g,""):"";
+    var okE=!pe||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev), okP=!pp||/^\+?\d{9,15}$/.test(pv);
+    if(!okE||!okP){err.textContent=!okE?"Neplatný e-mail.":"Neplatné telefónne číslo.";err.style.display="block";return;}
+    sv.disabled=true;
+    var jobs=[];
+    if(pe) jobs.push(_demoPost({action:"setEmployeeEmail",id:id,email:ev}));
+    if(pp) jobs.push(_demoPost({action:"setEmployeePhoneIfEmpty",id:id,phone:pv}));
+    Promise.all(jobs).then(function(rs){
+      var bad=rs.filter(function(r){return !r||!r.ok;});
+      if(bad.length){err.textContent=(bad[0]&&bad[0].msg)||"Uloženie zlyhalo.";err.style.display="block";sv.disabled=false;return;}
+      w.firstChild.innerHTML="<div style='font-weight:700;color:#1b6b2a;font-size:15px'>Údaje boli uložené.</div><div style='font-size:13px;color:#5b6b88;margin-top:6px'>Prihláste sa prosím znova.</div>";
+      setTimeout(_authLogout,1800);
+    }).catch(function(){err.textContent="Uloženie zlyhalo.";err.style.display="block";sv.disabled=false;});
+  };
+}
+function _authPhone(id,v){
+  var w=_vModal("<div style='font-weight:700;color:#1a3f72;font-size:16px'>Overenie totožnosti</div>"
+    +"<div style='font-size:13px;color:#5b6b88;margin-top:4px'>Zadajte telefónne číslo evidované pre ID "+id+".</div>"
+    +"<input id='av-phone' type='tel' placeholder='Telefón (09XX XXX XXX)' style='"+_VF+"'>"
+    +"<div id='av-err' style='display:none;color:#b3261e;font-size:12px;margin-top:6px'></div>"
+    +"<button id='av-ok' style='"+_VB1+"'>Overiť</button><button id='av-no' style='"+_VB2+"'>Zrušiť</button>");
+  document.getElementById("av-no").onclick=_authLogout;
+  document.getElementById("av-ok").onclick=function(){
+    var pv=document.getElementById("av-phone").value.replace(/[\s\-\/]/g,""), err=document.getElementById("av-err");
+    if(!/^\+?\d{9,15}$/.test(pv)){err.textContent="Neplatné telefónne číslo.";err.style.display="block";return;}
+    document.getElementById("av-ok").disabled=true;
+    _demoPost({action:"verifyContact",id:id,email:curEmail,phone:pv}).then(function(r){
+      if(r&&r.ok&&r.phoneMatch){
+        if(!r.hasEmail&&curEmail) _demoPost({action:"setEmployeeEmail",id:id,email:curEmail}).catch(function(){});
+        _authClose(); _doLoginBase_orig();
+      } else { _authClose(); _authFail(id,r&&r.ok?r:v,"Údaje sa nezhodujú s evidenciou."); }
+    }).catch(function(){ document.getElementById("av-ok").disabled=false; err.textContent="Overenie zlyhalo, skúste znova.";err.style.display="block"; });
+  };
+}
+function _stdVerifyLogin(){
+  var emp=DB[idVal]||BAP_DB[idVal];
+  if(!emp){ document.getElementById("login-err").style.display="block"; return; }
+  var id=idVal, btn=document.getElementById("login-btn"); if(btn) btn.disabled=true;
+  _demoPost({action:"verifyContact",id:id,email:curEmail}).then(function(v){
+    if(btn) btn.disabled=false;
+    if(!v||!v.ok||v.found===false){ _doLoginBase_orig(); return; }   // výpadok backendu / ID nie je v Sheete: pôvodné správanie
+    if(v.emailMatch){ _doLoginBase_orig(); return; }                 // ID + e-mail = 2 zhody
+    if(v.hasPhone){ _authPhone(id,v); return; }                      // overenie telefónom (ID + telefón)
+    _authFail(id,v);                                                 // nie je čím overiť -> odhlásiť a vyzvať na doplnenie
+  }).catch(function(){ if(btn) btn.disabled=false; _doLoginBase_orig(); });
+}
 </script>
 
 </body>
