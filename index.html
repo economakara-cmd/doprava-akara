@@ -5202,7 +5202,7 @@ var DEMO=false, DEMO_TEST=["421","387","1024","512"];
       var m=((o&&o.method)||"GET").toUpperCase();
       if(m==="POST"){
         var a=""; try{a=JSON.parse(o.body).action;}catch(e){}
-        if(["getCP","ping","getEmployeeContact","setEmployeeEmail","setEmployeePhoneIfEmpty"].indexOf(a)<0){
+        if(["getCP","ping","getEmployeeContact","requestContactVerification","verifyContact"].indexOf(a)<0){
           return Promise.resolve(new Response(JSON.stringify({ok:true,demo:true}),{status:200,headers:{"Content-Type":"application/json"}}));
         }
       }
@@ -5299,15 +5299,13 @@ function _demoAskContact(){
       var pv=ph?ph.value.replace(/[\s\-\/]/g,""):"", ev=em?em.value.trim():"";
       var okP=!ph||pv===""||/^\+?\d{9,15}$/.test(pv), okE=!em||ev===""||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev);
       if(!okP||!okE){err.textContent=!okP?"Neplatné telefónne číslo.":"Neplatný e-mail.";err.style.display="block";return;}
-      var jobs=[];
-      if(ph&&pv) jobs.push(_demoPost({action:"setEmployeePhoneIfEmpty",id:id,phone:pv}));
-      if(em&&ev) jobs.push(_demoPost({action:"setEmployeeEmail",id:id,email:ev}));
+      if(!pv&&!ev){_demoFinishLogout();return;}
       document.getElementById("dc-save").disabled=true;
-      Promise.all(jobs).then(function(rs){
-        var bad=rs.filter(function(r){return !r||!r.ok;});
-        if(bad.length){err.textContent=(bad[0]&&bad[0].msg)||"Uloženie zlyhalo.";err.style.display="block";document.getElementById("dc-save").disabled=false;return;}
-        _demoFinishLogout();
-      }).catch(function(){err.textContent="Uloženie zlyhalo.";err.style.display="block";document.getElementById("dc-save").disabled=false;});
+      _demoPost({action:"requestContactVerification",id:id,email:ev,phone:pv}).then(function(r){
+        if(!r||!r.ok){err.textContent=(r&&r.msg)||"Odoslanie zlyhalo.";err.style.display="block";document.getElementById("dc-save").disabled=false;return;}
+        w.firstChild.innerHTML="<div style='font-weight:700;color:#1a3f72;font-size:15px'>Údaje boli odoslané dispečingu na overenie.</div>";
+        setTimeout(_demoFinishLogout,2200);
+      }).catch(function(){err.textContent="Odoslanie zlyhalo.";err.style.display="block";document.getElementById("dc-save").disabled=false;});
     };
   }).catch(function(){ if(!_done){_done=true; clearTimeout(_to); _demoFinishLogout();} });
 }
@@ -5353,15 +5351,11 @@ function _authFail(id,v,msg){
     var okE=!pe||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev), okP=!pp||/^\+?\d{9,15}$/.test(pv);
     if(!okE||!okP){err.textContent=!okE?"Neplatný e-mail.":"Neplatné telefónne číslo.";err.style.display="block";return;}
     sv.disabled=true;
-    var jobs=[];
-    if(pe) jobs.push(_demoPost({action:"setEmployeeEmail",id:id,email:ev}));
-    if(pp) jobs.push(_demoPost({action:"setEmployeePhoneIfEmpty",id:id,phone:pv}));
-    Promise.all(jobs).then(function(rs){
-      var bad=rs.filter(function(r){return !r||!r.ok;});
-      if(bad.length){err.textContent=(bad[0]&&bad[0].msg)||"Uloženie zlyhalo.";err.style.display="block";sv.disabled=false;return;}
-      w.firstChild.innerHTML="<div style='font-weight:700;color:#1b6b2a;font-size:15px'>Údaje boli uložené.</div><div style='font-size:13px;color:#5b6b88;margin-top:6px'>Prihláste sa prosím znova.</div>";
-      setTimeout(_authLogout,1800);
-    }).catch(function(){err.textContent="Uloženie zlyhalo.";err.style.display="block";sv.disabled=false;});
+    _demoPost({action:"requestContactVerification",id:id,email:ev,phone:pv}).then(function(r){
+      if(!r||!r.ok){err.textContent=(r&&r.msg)||"Odoslanie zlyhalo.";err.style.display="block";sv.disabled=false;return;}
+      w.firstChild.innerHTML="<div style='font-weight:700;color:#1a3f72;font-size:15px'>Údaje boli odoslané dispečingu na overenie.</div><div style='font-size:13px;color:#5b6b88;margin-top:6px'>Po schválení sa budete môcť prihlásiť. Pri urgentnej potrebe volajte 0904 930 930.</div>";
+      setTimeout(_authLogout,3500);
+    }).catch(function(){err.textContent="Odoslanie zlyhalo.";err.style.display="block";sv.disabled=false;});
   };
 }
 function _authPhone(id,v){
@@ -5377,7 +5371,6 @@ function _authPhone(id,v){
     document.getElementById("av-ok").disabled=true;
     _demoPost({action:"verifyContact",id:id,email:curEmail,phone:pv}).then(function(r){
       if(r&&r.ok&&r.phoneMatch){
-        if(!r.hasEmail&&curEmail) _demoPost({action:"setEmployeeEmail",id:id,email:curEmail}).catch(function(){});
         _authClose(); _doLoginBase_orig();
       } else { _authClose(); _authFail(id,r&&r.ok?r:v,"Údaje sa nezhodujú s evidenciou."); }
     }).catch(function(){ document.getElementById("av-ok").disabled=false; err.textContent="Overenie zlyhalo, skúste znova.";err.style.display="block"; });
