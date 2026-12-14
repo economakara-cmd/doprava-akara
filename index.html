@@ -4015,6 +4015,8 @@ function _doConfirmBase(){
 
   };
 
+  bk.stopTimes={}; bk.dkeys.forEach(function(d){var z=(dayShiftOverride[d]||selShift); var t=(dayTypes[d]&&dayTypes[d].startTime)||calcStopTime(selStop.t,z,selStop.s,selLK); if(t&&t.length===4)t='0'+t; bk.stopTimes[d]=t;});
+
   if(isEdit){ var idx=bkgs.findIndex(function(b){ return b.id===editId; }); if(idx>=0) bkgs[idx]=bk; }
 
   else bkgs.unshift(bk);
@@ -4394,9 +4396,9 @@ function tripFetch(d,cb){
 function tripFind(data,b,d){
   if(!data||!data.events) return null;
   var line="L"+b.ln, key=_tn(b.stop), want=null;
-  if(b.dayTypes&&b.dayTypes[d]&&b.dayTypes[d].startTime) want=_tm(b.dayTypes[d].startTime);
+  if(b.stopTimes&&b.stopTimes[d]) want=_tm(b.stopTimes[d]);
+  if(want===null&&b.dayTypes&&b.dayTypes[d]&&b.dayTypes[d].startTime) want=_tm(b.dayTypes[d].startTime);
   if(want===null&&b.days){b.days.forEach(function(x){if(x.datum===d&&/dovoz/.test(String(x.typ||""))&&_tm(x.startTime)!==null)want=_tm(x.startTime);});}
-  if(want===null) want=_tm(b.time);
   if(want===null){var n0=new Date();want=n0.getHours()*60+n0.getMinutes();}
   var best=null,bd=1e9;
   data.events.forEach(function(e){
