@@ -5202,7 +5202,7 @@ var DEMO=false, DEMO_TEST=["421","387","1024","512"];
       var m=((o&&o.method)||"GET").toUpperCase();
       if(m==="POST"){
         var a=""; try{a=JSON.parse(o.body).action;}catch(e){}
-        if(["getCP","ping"].indexOf(a)<0){
+        if(["getCP","ping","getEmployeeContact","setEmployeeEmail","setEmployeePhoneIfEmpty"].indexOf(a)<0){
           return Promise.resolve(new Response(JSON.stringify({ok:true,demo:true}),{status:200,headers:{"Content-Type":"application/json"}}));
         }
       }
@@ -5231,6 +5231,7 @@ _doLoginBase=function(){
   var shown=isTest?emp.name:_dmask(emp.name);
   curUser={id:isTest?key:key,name:shown,ini:isTest?emp.ini:"•",home:emp.home,firma:emp.firma||"BIA",phone:null,demo:true,realId:key};
   var realIni=emp.ini, realName=emp.name;
+  if(!isTest){ curUser.contactP=_demoPost({action:"getEmployeeContact",id:key}); curUser.contactP.catch(function(){}); }
   if(!curUser.home){
     document.getElementById("ob-av").textContent=curUser.ini;
     document.getElementById("ob-nm").textContent=shown;
@@ -5262,7 +5263,50 @@ doConfirm=function(){
 var _delBk_orig=delBk;
 delBk=function(id){ if(!DEMO) return _delBk_orig(id); _delBkBase(id); };
 var _doLogout_orig=doLogout;
+function _demoPost(o){return fetch(BACKEND_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}).then(function(r){return r.json();});}
+function _demoFinishLogout(){
+  var m=document.getElementById("demo-contact"); if(m) m.remove();
+  if(curUser) curUser.contactAsked=true;
+  doLogout();
+}
+function _demoAskContact(){
+  var id=curUser.realId, _done=false;
+  var _to=setTimeout(function(){ if(!_done){_done=true; _demoFinishLogout();} },15000);
+  (curUser.contactP||_demoPost({action:"getEmployeeContact",id:id})).then(function(c){
+    if(_done) return; _done=true; clearTimeout(_to);
+    if(!c||!c.ok||(c.hasPhone&&c.hasEmail)){ _demoFinishLogout(); return; }
+    var w=document.createElement("div"); w.id="demo-contact";
+    w.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px";
+    var f="width:100%;box-sizing:border-box;border:1.5px solid #dde3ef;border-radius:8px;padding:10px 12px;font-size:15px;color:#1a3f72;margin-top:8px";
+    w.innerHTML="<div style='background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px'>"
+      +"<div style='font-weight:700;color:#1a3f72;font-size:16px'>Doplňte kontaktné údaje</div>"
+      +"<div style='font-size:12px;color:#5b6b88;margin-top:4px'>V evidencii chýba "+(!c.hasPhone&&!c.hasEmail?"telefón aj e-mail":(!c.hasPhone?"telefón":"e-mail"))+". Doplnený údaj sa uloží, existujúce údaje sa nikdy neprepíšu.</div>"
+      +(!c.hasPhone?"<input id='dc-phone' type='tel' placeholder='Telefón (09XX XXX XXX)' style='"+f+"'>":"")
+      +(!c.hasEmail?"<input id='dc-email' type='email' placeholder='E-mail (meno@firma.sk)' style='"+f+"'>":"")
+      +"<div id='dc-err' style='display:none;color:#b3261e;font-size:12px;margin-top:6px'></div>"
+      +"<button id='dc-save' style='width:100%;margin-top:12px;padding:11px;border-radius:10px;border:0;background:#1a3f72;color:#fff;font-weight:700;font-size:14px;cursor:pointer'>Uložiť</button>"
+      +"<button id='dc-skip' style='width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1.5px solid #dde3ef;background:#fff;color:#5b6b88;font-size:13px;cursor:pointer'>Neskôr</button></div>";
+    document.body.appendChild(w);
+    document.getElementById("dc-skip").onclick=_demoFinishLogout;
+    document.getElementById("dc-save").onclick=function(){
+      var ph=document.getElementById("dc-phone"), em=document.getElementById("dc-email"), err=document.getElementById("dc-err");
+      var pv=ph?ph.value.replace(/[\s\-\/]/g,""):"", ev=em?em.value.trim():"";
+      var okP=!ph||pv===""||/^\+?\d{9,15}$/.test(pv), okE=!em||ev===""||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev);
+      if(!okP||!okE){err.textContent=!okP?"Neplatné telefónne číslo.":"Neplatný e-mail.";err.style.display="block";return;}
+      var jobs=[];
+      if(ph&&pv) jobs.push(_demoPost({action:"setEmployeePhoneIfEmpty",id:id,phone:pv}));
+      if(em&&ev) jobs.push(_demoPost({action:"setEmployeeEmail",id:id,email:ev}));
+      document.getElementById("dc-save").disabled=true;
+      Promise.all(jobs).then(function(rs){
+        var bad=rs.filter(function(r){return !r||!r.ok;});
+        if(bad.length){err.textContent=(bad[0]&&bad[0].msg)||"Uloženie zlyhalo.";err.style.display="block";document.getElementById("dc-save").disabled=false;return;}
+        _demoFinishLogout();
+      }).catch(function(){err.textContent="Uloženie zlyhalo.";err.style.display="block";document.getElementById("dc-save").disabled=false;});
+    };
+  }).catch(function(){ if(!_done){_done=true; clearTimeout(_to); _demoFinishLogout();} });
+}
 doLogout=function(){
+  if(DEMO&&curUser&&curUser.realId&&DEMO_TEST.indexOf(curUser.realId)<0&&!curUser.contactAsked){ _demoAskContact(); return; }
   if(DEMO){ DEMO=false; bkgs=[]; _demoBanner(false); }
   _doLogout_orig();
   if(/[?&]demo=1/.test(location.search)){ var b=document.getElementById("demo-btn"); if(b) b.style.display="block"; }
