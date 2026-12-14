@@ -365,6 +365,8 @@ html,body{min-height:100%;background:#eef0f4;font-family:"Roboto",sans-serif;-we
 <input type="email" id="email-inp" placeholder="meno@firma.sk" data-i18n-ph="ph_email" style="width:100%;box-sizing:border-box;border:1.5px solid #dde3ef;border-radius:8px;padding:11px 12px;font-size:15px;color:#1a3f72;background:#fff;" oninput="onEmailInput()">
 </div>
 <button class="btn-p" id="email-btn" disabled onclick="doEmailContinue()" data-i18n="btn_continue">Pokračovať</button>
+<button type="button" id="demo-btn" onclick="startDemo()" style="display:none;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px solid #1a3f72;background:#fff;color:#1a3f72;font-size:14px;font-weight:700;cursor:pointer">▶ DEMO</button>
+<div id="demo-note" style="display:none;margin-top:6px;font-size:11px;color:#6b7a99;text-align:center">Vyskúšajte appku bez e-mailu. Nahlášky sa neodosielajú.</div>
 <div class="err" id="email-err" style="display:none" data-i18n="err_email">Zadajte platný email.</div>
 </div>
 </div>
@@ -5190,6 +5192,87 @@ function toggleLang(){
   applyLang(saved);
 })();
 
+
+// ── DEMO režim (len cez ?demo=1): bez odosielania, osobné údaje zakryté ──
+var DEMO=false, DEMO_TEST=["421","387","1024","512"];
+(function(){
+  var _f=window.fetch;
+  window.fetch=function(u,o){
+    if(DEMO){
+      var m=((o&&o.method)||"GET").toUpperCase();
+      if(m==="POST"){
+        var a=""; try{a=JSON.parse(o.body).action;}catch(e){}
+        if(["getCP","ping"].indexOf(a)<0){
+          return Promise.resolve(new Response(JSON.stringify({ok:true,demo:true}),{status:200,headers:{"Content-Type":"application/json"}}));
+        }
+      }
+    }
+    return _f.apply(this,arguments);
+  };
+})();
+function _dmask(s){return String(s||"").split(/\s+/).map(function(w){return w?w.charAt(0)+"***":"";}).join(" ");}
+function _demoBanner(on){
+  var b=document.getElementById("demo-banner");
+  if(!b){b=document.createElement("div");b.id="demo-banner";b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9998;background:#f59e0b;color:#fff;text-align:center;font-size:11px;font-weight:700;padding:3px 6px;letter-spacing:.3px";b.textContent="DEMO režim – nahlášky sa neodosielajú, osobné údaje sú zakryté";document.body.appendChild(b);}
+  b.style.display=on?"block":"none";
+}
+function startDemo(){
+  DEMO=true; curRole="zamestnanec"; curEmail="demo@demo";
+  _demoBanner(true);
+  showCard("sc-login");
+}
+var _doLoginBase_orig=_doLoginBase;
+_doLoginBase=function(){
+  if(!DEMO) return _doLoginBase_orig();
+  var key=String(parseInt(idVal,10));
+  var emp=DB[idVal]||BAP_DB[idVal]||DB[key]||BAP_DB[key];
+  if(!emp){document.getElementById("login-err").style.display="block";return;}
+  var isTest=DEMO_TEST.indexOf(key)>=0;
+  var shown=isTest?emp.name:_dmask(emp.name);
+  curUser={id:isTest?key:key,name:shown,ini:isTest?emp.ini:"•",home:emp.home,firma:emp.firma||"BIA",phone:null,demo:true,realId:key};
+  var realIni=emp.ini, realName=emp.name;
+  if(!curUser.home){
+    document.getElementById("ob-av").textContent=curUser.ini;
+    document.getElementById("ob-nm").textContent=shown;
+    document.getElementById("ob-id").textContent="ID: "+(isTest?key:"•••");
+    buildObLines(); showCard("sc-ob");
+  } else { enterMain(); }
+};
+var _doLogin_orig=doLogin;
+doLogin=function(){
+  if(!DEMO) return _doLogin_orig();
+  _doLoginBase();
+};
+var _enterMain_orig=enterMain;
+enterMain=function(){
+  _enterMain_orig();
+  if(DEMO&&curUser&&curUser.demo&&DEMO_TEST.indexOf(curUser.realId)<0){
+    var idm=document.getElementById("m-id"); if(idm) idm.textContent="ID: •••";
+  }
+};
+var _doConfirm_orig=doConfirm;
+doConfirm=function(){
+  if(!DEMO) return _doConfirm_orig();
+  _doConfirmBase(); _syncGroupBack();
+  var t=document.getElementById("done-title"); if(t) t.textContent="DEMO: nahláška sa neodoslala.";
+  var s=document.getElementById("done-sub"); if(s) s.textContent="Zobrazená je len lokálne v tomto okne.";
+  if(bkgs[0]){bkgs[0].verified=true;bkgs[0].verifiedCount=1;bkgs[0].verifiedTotal=1;bkgs[0].demo=true;}
+  renderBkgs();
+};
+var _delBk_orig=delBk;
+delBk=function(id){ if(!DEMO) return _delBk_orig(id); _delBkBase(id); };
+var _doLogout_orig=doLogout;
+doLogout=function(){
+  if(DEMO){ DEMO=false; bkgs=[]; _demoBanner(false); }
+  _doLogout_orig();
+  if(/[?&]demo=1/.test(location.search)){ var b=document.getElementById("demo-btn"); if(b) b.style.display="block"; }
+};
+(function(){
+  if(/[?&]demo=1/.test(location.search)){
+    var b=document.getElementById("demo-btn"),n=document.getElementById("demo-note");
+    if(b) b.style.display="block"; if(n) n.style.display="block";
+  }
+})();
 </script>
 
 </body>
