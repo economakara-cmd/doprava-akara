@@ -5399,6 +5399,57 @@ function _stdVerifyLogin(){
 }
 </script>
 
+<!-- akara-help: tlačidlo Pomoc + návod -->
+<style>
+#hlp-ov{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:16px}
+#hlp-box{background:#fff;border-radius:14px;max-width:460px;width:100%;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+#hlp-hd{background:#1a3f72;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1}
+#hlp-hd b{font-size:16px}
+#hlp-hd button{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;margin-left:6px}
+.hlp-st{padding:14px 16px;border-bottom:1px solid #eef1f7}
+.hlp-st h3{margin:0 0 6px;font-size:15px;color:#1a3f72;display:flex;align-items:center;gap:8px}
+.hlp-st h3 i{font-style:normal;background:#1a3f72;color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.hlp-st p{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:#334155}
+.hlp-st img{width:100%;max-width:300px;display:block;margin:6px auto 0;border:1px solid #dde3ef;border-radius:10px}
+.hlp-ft{padding:14px 16px;font-size:13px;color:#334155;background:#f6f8fc}
+.hlp-open{display:block;width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1.5px solid #6b7a99;background:#fff;color:#334155;font-size:13.5px;font-weight:700;cursor:pointer}
+</style>
+<div id="hlp-ov" onclick="if(event.target===this)helpClose()"><div id="hlp-box"><div id="hlp-hd"><b id="hlp-t"></b><span><button type="button" onclick="helpLang()" id="hlp-l">EN</button><button type="button" onclick="helpClose()">&#10005;</button></span></div><div id="hlp-body"></div></div></div>
+<script>(function(){
+var HT={
+sk:{t:"Pomoc – ako používať appku",btn:"❓ Pomoc / návod",
+ s:[
+ ["Prihlásenie","Zadajte svoje ID zamestnanca na číselníku a stlačte „Prihlásiť sa“. Ak ID nemáte, kontaktujte dispečing. Pri prvom prihlásení môže appka požiadať o doplnenie telefónu a e-mailu.",2],
+ ["Nová nahláška – dátum","Na karte „Nová nahláška“ vyberte dátum jazdy. Pre viac dní zapnite „Iný dátum (rozsah od–do)“.",3],
+ ["Zmena, linka a zastávka","Zvoľte pracovnú zmenu, linku a zastávku nástupu (domovská zastávka je predvolená). Ak nastupujete inde, stlačte „Nastupujem z inej zastávky“. Potom „Pokračovať“.",4],
+ ["Potvrdenie a odoslanie","Skontrolujte zhrnutie. Pri každom dni zvoľte Dovoz (do práce) alebo Odvoz (z práce) a čas. Doplňte poznámku pre dispečing a stlačte „Odoslať nahlášku“. Chyby opravíte tlačidlom „Späť na úpravu“.",5],
+ ["Moje nahlášky","Na karte „Moje nahlášky“ vidíte svoje odoslané nahlášky (tlačidlo „Obnoviť“). Pri dovoze sa zobrazí plánovaný nástup a prípadné meškanie spoja.",6],
+ ["Vyskúšajte bez rizika – DEMO","Tlačidlo „▶ DEMO“ na úvodnej obrazovke otvorí appku na skúšku. Nič sa neodosiela a osobné údaje sú zakryté.",1]
+ ],
+ f:"Zmena jazyka: tlačidlo EN/SK vpravo hore. Potrebujete pomoc? Dispečing AKARA: <b>0904 930 930</b>. Appka funguje len zo Slovenska."},
+en:{t:"Help – how to use the app",btn:"❓ Help / guide",
+ s:[
+ ["Sign in","Enter your employee ID on the keypad and press “Prihlásiť sa” (Sign in). If you don’t have an ID, contact dispatch. On first sign-in the app may ask you to add your phone and e-mail.",2],
+ ["New request – date","On the “Nová nahláška” (New request) tab pick the travel date. For several days turn on “Iný dátum” (date range).",3],
+ ["Shift, line and stop","Choose your work shift, the line and your boarding stop (your home stop is preselected). If you board elsewhere, press “Nastupujem z inej zastávky”. Then “Pokračovať” (Continue).",4],
+ ["Confirm and send","Check the summary. For each day choose Dovoz (to work) or Odvoz (from work) and the time. Add a note for dispatch and press “Odoslať nahlášku”. Use “Späť na úpravu” to fix mistakes.",5],
+ ["My requests","On the “Moje nahlášky” tab you see your sent requests (“Obnoviť” refreshes). For a ride to work the planned boarding time and any delay are shown.",6],
+ ["Try it safely – DEMO","The “▶ DEMO” button on the start screen opens the app for practice. Nothing is sent and personal data is hidden.",1]
+ ],
+ f:"Change language: EN/SK button top right. Need help? AKARA dispatch: <b>0904 930 930</b>. The app works only from Slovakia."}};
+function lang(){return (window.__akaraLang==="en")?"en":"sk";}
+function render(){var L=lang(),d=HT[L],h="";
+ d.s.forEach(function(s,i){h+='<div class="hlp-st"><h3><i>'+(i+1)+'</i>'+s[0]+'</h3><p>'+s[1]+'</p><img loading="lazy" src="help/'+s[2]+'.jpg" alt="'+s[0]+'"></div>';});
+ h+='<div class="hlp-ft">'+d.f+'</div>';
+ document.getElementById("hlp-body").innerHTML=h;document.getElementById("hlp-t").textContent=d.t;document.getElementById("hlp-l").textContent=(L==="sk")?"EN":"SK";
+ document.querySelectorAll(".hlp-open").forEach(function(b){b.textContent=d.btn;});}
+window.helpOpen=function(){render();var o=document.getElementById("hlp-ov");o.style.display="flex";o.scrollTop=0;document.body.style.overflow="hidden";};
+window.helpClose=function(){document.getElementById("hlp-ov").style.display="none";document.body.style.overflow="";};
+window.helpLang=function(){if(typeof applyLang==="function")applyLang(lang()==="sk"?"en":"sk");else window.__akaraLang=lang()==="sk"?"en":"sk";render();};
+function addBtn(id){var c=document.querySelector("#"+id+" .card-body");if(!c||c.querySelector(".hlp-open"))return;var b=document.createElement("button");b.type="button";b.className="hlp-open";b.onclick=window.helpOpen;c.appendChild(b);}
+function init(){addBtn("sc-email");addBtn("sc-login");addBtn("sc-main");render();}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();</script>
 <!-- geo-block: len Slovensko -->
 <script>(function(){try{fetch('https://hidden-hat-7586.econom-akara.workers.dev/?action=geo',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j&&j.allowed===false){document.documentElement.innerHTML='<body style="margin:0;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#0f172a;color:#fff;text-align:center;padding:24px"><div><div style="font-size:48px">&#128274;</div><h2>Pr\u00edstup len zo Slovenska</h2><p>Aplik\u00e1cia AKARA je dostupn\u00e1 iba z územia Slovenskej republiky.<br>Ak ste na ceste do zahrani\u010dia alebo pou\u017e\u00edvate VPN, kontaktujte dispe\u010ding: 0904 930 930.</p></div></body>';}}).catch(function(){});}catch(e){}})();</script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "28b5e39206f448e2a8725b4b8ec05b9c"}'></script><!-- End Cloudflare Web Analytics -->
